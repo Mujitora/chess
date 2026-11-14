@@ -1,8 +1,10 @@
 package client;
 
+import chess.ChessGame;
 import model.AuthData;
 import model.GameData;
 
+import java.util.Locale;
 import java.util.Scanner;
 
 public class Repl {
@@ -71,6 +73,10 @@ public class Repl {
                 return create(words);
             case "list":
                 return list(words);
+            case "play":
+                return join(words);
+            case "observe":
+                return observe(words);
             default:
                 return("Please type one of the set commands or 'help' to view command options");
         }
@@ -96,6 +102,8 @@ public class Repl {
                 help - see list of commands
                 create [GAMENAME] - to create a game
                 list - list all active games
+                play [GameNUMBER] [COLOR BLACK OR WHITE] - to play 
+                observe [GameNumber] - to watch a game
                 """;
     }
 
@@ -172,6 +180,55 @@ public class Repl {
             return "no player";
         }
         return username;
+    }
+
+    private String join(String[] words){
+        if (words.length != 3){
+            return("Please provide the correct number of words. Type help to see options");
+        }
+        String color = words[2].toLowerCase();
+        if (!color.equals("white") && !color.equals("black")){
+            return("Please type white or black after to game number you would like to join");
+        }
+        try {
+            GameData game = findGame(words[1]);
+            facade.joinGame(authToken, color.toUpperCase(), game.gameID());
+            boolean white = color.equals("white");
+            return "Joined game '" + game.gameName() + "'\n"
+                    + new BoardMaster().createBoard(new ChessGame().getBoard(), white);
+        } catch (ResponseException e){
+            return e.getMessage();
+        }
+    }
+
+
+    private GameData findGame(String numberText) throws ResponseException{
+        int number;
+        try{
+            number = Integer.parseInt(numberText);
+        } catch (NumberFormatException e) {
+            throw new ResponseException("Please use a number to join a game. EX: play 1 white");
+        }
+        if (number > games.length) {
+            games = facade.listGames(authToken);
+        }
+        if (number < 1 || number > games.length) {
+            throw new ResponseException("There is no game with that number. Type list to see the games.");
+        }
+        return games[number - 1];
+    }
+
+    private String observe(String[] words) {
+        if (words.length != 2){
+            return ("Please provide the correct number of words. Type help to see options");
+        }
+        try {
+            GameData game = findGame(words[1]);
+            return "Observing game '" + game.gameName() + "'.\n"
+                    + new BoardMaster().createBoard(new ChessGame().getBoard(), true);
+        } catch(ResponseException e) {
+            return e.getMessage();
+        }
     }
 
 
