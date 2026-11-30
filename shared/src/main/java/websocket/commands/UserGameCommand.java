@@ -1,5 +1,7 @@
 package websocket.commands;
 
+import chess.ChessMove;
+
 import java.util.Objects;
 
 /**
@@ -9,6 +11,7 @@ import java.util.Objects;
  * methods.
  */
 public class UserGameCommand {
+    private ChessMove move;
 
     private final CommandType commandType;
 
@@ -57,5 +60,9 @@ public class UserGameCommand {
     @Override
     public int hashCode() {
         return Objects.hash(getCommandType(), getAuthToken(), getGameID());
+    }
+
+    public ChessMove getMove(){
+        return move;
     }
 }

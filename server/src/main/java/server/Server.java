@@ -97,6 +97,14 @@ public class Server {
 
         });
 
+        WebSocketHandler wsHandler = new WebSocketHandler();
+        javalin.ws("/ws", ws -> {
+            ws.onConnect(wsHandler);
+            ws.onMessage(wsHandler);
+            ws.onClose(wsHandler);
+        });
+
+
 
 
     }
