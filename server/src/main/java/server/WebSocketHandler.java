@@ -1,5 +1,7 @@
 package server;
 
+import chess.ChessGame;
+import chess.InvalidMoveException;
 import com.google.gson.Gson;
 import dataaccess.AuthDAO;
 import dataaccess.DataAccessException;
@@ -57,7 +59,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             }
             connections.add(command.getGameID(), ctx);
             connections.send(ctx, new ServerMessage(game.game()));
-            connections.notify(command.getGameID(), ctx, ServerMessage.notification(auth.username() + "joined the game as " + roleOf(game, auth.username())));
+            connections.notify(command.getGameID(), ctx, ServerMessage.notification(auth.username() + " joined the game as " + roleOf(game, auth.username())));
 
 
         } catch (DataAccessException e){
@@ -65,6 +67,59 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         }
 
     }
+
+    private void makeMove (WsMessageContext ctx, UserGameCommand command){
+        try {
+            AuthData auth = authDAO.getAuth(command.getAuthToken());
+            if (auth == null){
+                connections.send(ctx, ServerMessage.error("Error: unauthorized"));
+                return;
+            }
+            GameData game = gameDAO.getGame(command.getGameID());
+            if(game == null) {
+                connections.send(ctx, ServerMessage.error("Error: game not found"));
+                return;
+            }
+            String username = auth.username();
+            ChessGame thisGame = game.game();
+            ChessGame.TeamColor color = findColor(game, username);
+            if (thisGame.isGameOver()){
+                connections.send(ctx, ServerMessage.error("Error: game is over"));
+                return;
+            }
+            if(color == null){
+                connections.send(ctx, ServerMessage.error("Error: Spectators can't make moves"));
+                return;
+            }
+            if (color != thisGame.getTeamTurn()){
+                connections.send(ctx, ServerMessage.error("Error: it is not your turn"));
+                return;
+            }
+            thisGame.makeMove(command.getMove());
+            gameDAO.updateGame(game);
+
+
+
+        } catch (DataAccessException e){
+            connections.send(ctx, ServerMessage.error("Error: " + e.getMessage()));
+        } catch (InvalidMoveException e){
+            connections.send(ctx, ServerMessage.error("Error: invalid move"));
+        }
+
+    }
+
+    private ChessGame.TeamColor findColor(GameData game, String username){
+        if (username.equals(game.whiteUsername())){
+            return ChessGame.TeamColor.WHITE;
+        }
+        if (username.equals(game.blackUsername())){
+            return ChessGame.TeamColor.BLACK;
+        }
+        return null;
+    }
+
+
+
 
     private String roleOf(GameData game, String username){
         if (username.equals(game.whiteUsername())){
@@ -76,9 +131,6 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         return "a spectator";
     }
 
-    private void makeMove (WsMessageContext ctx, UserGameCommand command){
-
-    }
     private void leave (WsMessageContext ctx, UserGameCommand command){
 
     }
