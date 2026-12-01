@@ -96,9 +96,26 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                 return;
             }
             thisGame.makeMove(command.getMove());
+            ChessGame.TeamColor opponent = thisGame.getTeamTurn();
+            String opponentUsername = (opponent == ChessGame.TeamColor.WHITE) ? game.whiteUsername() : game.blackUsername();
+            String status = null;
+            if (thisGame.isInCheckmate(opponent)) {
+                status = opponentUsername + " is in checkmate";
+                thisGame.setGameOver(true);
+            } else if (thisGame.isInStalemate(opponent)){
+                status = "The game is in a stalemate";
+                thisGame.setGameOver(true);
+            } else if (thisGame.isInCheck(opponent)){
+                status = opponentUsername + "is in check";
+            }
+
             gameDAO.updateGame(game);
 
-
+            connections.notify(command.getGameID(), null, new ServerMessage(thisGame));
+            connections.notify(command.getGameID(), ctx, ServerMessage.notification(username + " made a move"));
+            if (status != null){
+                connections.notify(command.getGameID(), null, ServerMessage.notification(status));
+            }
 
         } catch (DataAccessException e){
             connections.send(ctx, ServerMessage.error("Error: " + e.getMessage()));

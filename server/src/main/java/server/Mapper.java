@@ -37,7 +37,7 @@ public class Mapper {
             return;
         }
         for (WsContext ctx : group){
-            if(!ctx.equals(exclude)){
+            if(exclude == null || !ctx.equals(exclude)){
                 send(ctx, msg);
             }
         }
