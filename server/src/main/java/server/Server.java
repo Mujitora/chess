@@ -22,6 +22,7 @@ public class Server {
     public Server() {
         javalin = Javalin.create(config -> config.staticFiles.add("web"));
 
+
         try {
             DatabaseSetup.createTable();
         } catch (DataAccessException e) {
@@ -97,7 +98,7 @@ public class Server {
 
         });
 
-        WebSocketHandler wsHandler = new WebSocketHandler();
+        WebSocketHandler wsHandler = new WebSocketHandler(authDAO, gameDAO);
         javalin.ws("/ws", ws -> {
             ws.onConnect(wsHandler);
             ws.onMessage(wsHandler);
