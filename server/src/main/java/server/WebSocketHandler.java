@@ -160,6 +160,41 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
     }
 
+    private void leave (WsMessageContext ctx, UserGameCommand command){
+        try {
+            AuthData auth = authDAO.getAuth(command.getAuthToken());
+            if (auth == null){
+                connections.send(ctx, ServerMessage.error("Error: unauthorized"));
+                return;
+            }
+            GameData game = gameDAO.getGame(command.getGameID());
+            if(game == null) {
+                connections.send(ctx, ServerMessage.error("Error: game not found"));
+                return;
+            }
+            String username = auth.username();
+            ChessGame.TeamColor color = findColor(game, username);
+
+            if (color == ChessGame.TeamColor.WHITE){
+                gameDAO.updateGame(new GameData(game.gameID(), null, game.blackUsername(),
+                        game.gameName(), game.game()));
+            } else if (color == ChessGame.TeamColor.BLACK){
+                gameDAO.updateGame(new GameData(game.gameID(), null, game.whiteUsername(),
+                        game.gameName(), game.game()));
+            }
+
+            connections.remove(command.getGameID(), ctx);
+            connections.notify(command.getGameID(), null,
+                    ServerMessage.notification(username + " left the game"));
+
+        } catch (DataAccessException e){
+            connections.send(ctx, ServerMessage.error("Error: " + e.getMessage()));
+        }
+
+    }
+
+
+
 
 
     private ChessGame.TeamColor findColor(GameData game, String username){
@@ -183,10 +218,6 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             return"black";
         }
         return "a spectator";
-    }
-
-    private void leave (WsMessageContext ctx, UserGameCommand command){
-
     }
 
 }
