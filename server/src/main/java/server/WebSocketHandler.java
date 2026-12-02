@@ -125,6 +125,43 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
     }
 
+
+    private void resign (WsMessageContext ctx, UserGameCommand command){
+        try {
+            AuthData auth = authDAO.getAuth(command.getAuthToken());
+            if (auth == null){
+                connections.send(ctx, ServerMessage.error("Error: unauthorized"));
+                return;
+            }
+            GameData game = gameDAO.getGame(command.getGameID());
+            if(game == null) {
+                connections.send(ctx, ServerMessage.error("Error: game not found"));
+                return;
+            }
+            String username = auth.username();
+            ChessGame thisGame = game.game();
+            ChessGame.TeamColor color = findColor(game, username);
+            if (color == null){
+                connections.send(ctx, ServerMessage.error("Error: spectators can't resign"));
+                return;
+            }
+            if(thisGame.isGameOver()){
+                connections.send(ctx, ServerMessage.error("Error: game has already ended"));
+                return;
+            }
+
+            thisGame.setGameOver(true);
+            gameDAO.updateGame(game);
+            connections.notify(command.getGameID(), null, ServerMessage.notification(username + " resigned"));
+
+        } catch (DataAccessException e){
+            connections.send(ctx, ServerMessage.error("Error: " + e.getMessage()));
+        }
+
+    }
+
+
+
     private ChessGame.TeamColor findColor(GameData game, String username){
         if (username.equals(game.whiteUsername())){
             return ChessGame.TeamColor.WHITE;
@@ -149,9 +186,6 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
     }
 
     private void leave (WsMessageContext ctx, UserGameCommand command){
-
-    }
-    private void resign (WsMessageContext ctx, UserGameCommand command){
 
     }
 
