@@ -46,13 +46,31 @@ public class Repl implements ServerMessageObserver {
     }
     private String answer(String line) {
         String[] words = line.trim().split("\\s+");
+        if (inGame){
+            return inGameCommand(words);
+        }
         if (authToken == null){
             return preloginCommand(words);
         }
         return loggedInCommand(words);
-
-
     }
+
+    private String inGameCommand(String[] words){
+        String command = words[0].toLowerCase();
+        switch (command){
+            case "help":
+                return helpInGame();
+            case "redraw":
+                return redraw();
+            case "leave":
+                return leave();
+            default:
+                return("Please type one of the set commands or 'help' to view command options");
+
+
+        }
+    }
+
 
     private String preloginCommand(String[] words){
         String splitLine = words[0].toLowerCase();
@@ -95,6 +113,30 @@ public class Repl implements ServerMessageObserver {
             default:
                 return("Please type one of the set commands or 'help' to view command options");
         }
+    }
+
+    private String helpInGame(){
+        return """
+                redraw = draw the board again
+                leave - leave the game
+                help - see list of commands
+                """;
+    }
+
+    private String redraw() {
+        if (currentGame == null){
+            return "There is no board to draw yet";
+        }
+        return new BoardMaster().createBoard(currentGame.getBoard(), whiteSide);
+    }
+
+    private String leave() {
+        communicator.send(new UserGameCommand(UserGameCommand.CommandType.LEAVE, authToken, currentGameID));
+        communicator.close();
+        communicator = null;
+        currentGame = null;
+        inGame = false;
+        return "You have left the game";
     }
 
     private String quit(){
