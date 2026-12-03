@@ -3,18 +3,33 @@ package client;
 import chess.ChessGame;
 import model.AuthData;
 import model.GameData;
+import websocket.commands.UserGameCommand;
+import websocket.messages.ServerMessage;
 
 import java.util.Locale;
 import java.util.Scanner;
 
-public class Repl {
+public class Repl implements ServerMessageObserver {
     private ServerFacade facade;
     private boolean running = true;
     private String authToken;
     private GameData[] games = new GameData[0];
+    private final int port;
+    private WebSocketCommunicator communicator;
+    private int currentGameID;
+    private boolean whiteSide = true;
+    private ChessGame currentGame;
+    private boolean inGame = false;
+
+
+
+
+
 
     public Repl(int port){
+
         facade = new ServerFacade(port);
+        this.port = port;
     }
 
 
@@ -194,8 +209,8 @@ public class Repl {
             GameData game = findGame(words[1]);
             facade.joinGame(authToken, color.toUpperCase(), game.gameID());
             boolean white = color.equals("white");
-            return "Joined game '" + game.gameName() + "'\n"
-                    + new BoardMaster().createBoard(new ChessGame().getBoard(), white);
+            enterGame(game.gameID(), white);
+            return "Joined game '" + game.gameName() + "'";
         } catch (ResponseException e){
             return e.getMessage();
         }
@@ -224,11 +239,33 @@ public class Repl {
         }
         try {
             GameData game = findGame(words[1]);
-            return "Observing game '" + game.gameName() + "'.\n"
-                    + new BoardMaster().createBoard(new ChessGame().getBoard(), true);
+            enterGame(game.gameID(), true);
+            return "Observing game '" + game.gameName() + "'";
         } catch(ResponseException e) {
             return e.getMessage();
         }
+    }
+
+    @Override
+    public void notify(ServerMessage message) {
+        switch (message.getServerMessageType()){
+            case LOAD_GAME -> {
+                currentGame = message.getGame();
+                System.out.println();
+                System.out.println(new BoardMaster().createBoard(currentGame.getBoard(), whiteSide));
+            }
+            case NOTIFICATION -> System.out.println("\n" + message.getMessage());
+            case ERROR -> System.out.println("\n" + message.getErrorMessage());
+        }
+        System.out.print(">>> ");
+    }
+
+    private void enterGame(int gameID,boolean white){
+        communicator = new WebSocketCommunicator(port, this);
+        currentGameID = gameID;
+        whiteSide = white;
+        inGame = true;
+        communicator.send(new UserGameCommand(UserGameCommand.CommandType.CONNECT, authToken, gameID));
     }
 
 
