@@ -28,7 +28,12 @@ public class Mapper {
     }
 
     public void send(WsContext ctx, ServerMessage msg){
-        ctx.send(new Gson().toJson(msg));
+        try {
+            ctx.send(new Gson().toJson(msg));
+        } catch (Exception e){
+            System.out.println("Could not send because the connection is closed");
+        }
+
     }
 
     public void notify(int gameID, WsContext exclude, ServerMessage msg){

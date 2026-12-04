@@ -1,6 +1,9 @@
 package client;
 
 import chess.ChessGame;
+import chess.ChessMove;
+import chess.ChessPiece;
+import chess.ChessPosition;
 import model.AuthData;
 import model.GameData;
 import websocket.commands.UserGameCommand;
@@ -8,6 +11,8 @@ import websocket.messages.ServerMessage;
 
 import java.util.Locale;
 import java.util.Scanner;
+
+import static java.awt.SystemColor.text;
 
 public class Repl implements ServerMessageObserver {
     private ServerFacade facade;
@@ -20,6 +25,8 @@ public class Repl implements ServerMessageObserver {
     private boolean whiteSide = true;
     private ChessGame currentGame;
     private boolean inGame = false;
+    private final Scanner scanner = new Scanner(System.in);
+    private boolean observing = false;
 
 
 
@@ -34,7 +41,6 @@ public class Repl implements ServerMessageObserver {
 
 
     public void run(){
-        Scanner scanner = new Scanner(System.in);
 
         while (running){
             System.out.print(">>> ");
@@ -64,8 +70,13 @@ public class Repl implements ServerMessageObserver {
                 return redraw();
             case "leave":
                 return leave();
+            case "resign":
+                return resign();
+            case "move":
+                return move(words);
             default:
                 return("Please type one of the set commands or 'help' to view command options");
+
 
 
         }
@@ -117,8 +128,10 @@ public class Repl implements ServerMessageObserver {
 
     private String helpInGame(){
         return """
-                redraw = draw the board again
+                move [START] [END] - make a move, like move e2 e4 (add queen, rook, bishop, or knight to promote)
+                redraw - draw the board again
                 leave - leave the game
+                resign - forfeit the game
                 help - see list of commands
                 """;
     }
@@ -251,7 +264,7 @@ public class Repl implements ServerMessageObserver {
             GameData game = findGame(words[1]);
             facade.joinGame(authToken, color.toUpperCase(), game.gameID());
             boolean white = color.equals("white");
-            enterGame(game.gameID(), white);
+            enterGame(game.gameID(), white, false);
             return "Joined game '" + game.gameName() + "'";
         } catch (ResponseException e){
             return e.getMessage();
@@ -281,12 +294,81 @@ public class Repl implements ServerMessageObserver {
         }
         try {
             GameData game = findGame(words[1]);
-            enterGame(game.gameID(), true);
+            enterGame(game.gameID(), true, true);
             return "Observing game '" + game.gameName() + "'";
         } catch(ResponseException e) {
             return e.getMessage();
         }
     }
+
+    private String resign(){
+        if(observing){
+            return "Spectators can not resign. Type leave to stop spectating";
+        }
+        System.out.print("Are you sure you would like to resign? (yes/no): ");
+        String answer = scanner.nextLine().trim().toLowerCase();
+
+        if(!answer.equals("yes")){
+            return"Resign cancelled";
+        }
+        communicator.send(new UserGameCommand(UserGameCommand.CommandType.RESIGN, authToken, currentGameID));
+        return"";
+    }
+
+
+    private ChessPosition parsePosition(String text) {
+        if (text.length() != 2) {
+            return null;
+        }
+        int col = text.charAt(0) - 'a' + 1;
+        int row = text.charAt(1) - '0';
+        if (col < 1 || col > 8 || row < 1 || row > 8) {
+            return null;
+        }
+        return new ChessPosition(row, col);
+    }
+
+    private ChessPiece.PieceType parsePromotion(String text){
+        switch (text.toLowerCase()) {
+            case "queen":
+                return ChessPiece.PieceType.QUEEN;
+            case "rook":
+                return ChessPiece.PieceType.ROOK;
+            case "bishop":
+                return ChessPiece.PieceType.BISHOP;
+            case "knight":
+                return ChessPiece.PieceType.KNIGHT;
+            default:
+                return null;
+        }
+    }
+
+    private String move (String[] words){
+        if (observing){
+            return "Spectators can not make moves. Type leave to stop watching";
+        }
+        if(words.length !=3 && words.length != 4){
+            return "Use: move [START] [END], like move e2 e4. Add a piece name at the end to promote a pawn";
+        }
+        ChessPosition start = parsePosition(words[1].toLowerCase());
+        ChessPosition end = parsePosition(words[2].toLowerCase());
+        if(start == null || end == null){
+            return "Positions look like e2: a column from a to h, then a row from 1 to 8";
+        }
+        ChessPiece.PieceType promotion = null;
+        if(words.length == 4){
+            promotion = parsePromotion(words[3]);
+            if (promotion == null){
+                return "Promotion piece must be queen, rook, bishop, or knight";
+            }
+        }
+        communicator.send(new UserGameCommand(UserGameCommand.CommandType.MAKE_MOVE, authToken,
+                currentGameID, new ChessMove(start, end, promotion)));
+        return "";
+    }
+
+
+
 
     @Override
     public void notify(ServerMessage message) {
@@ -302,10 +384,11 @@ public class Repl implements ServerMessageObserver {
         System.out.print(">>> ");
     }
 
-    private void enterGame(int gameID,boolean white){
+    private void enterGame(int gameID,boolean white, boolean observer){
         communicator = new WebSocketCommunicator(port, this);
         currentGameID = gameID;
         whiteSide = white;
+        observing = observer;
         inGame = true;
         communicator.send(new UserGameCommand(UserGameCommand.CommandType.CONNECT, authToken, gameID));
     }

@@ -32,11 +32,15 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
     @Override
     public void handleMessage(WsMessageContext ctx){
         UserGameCommand command = new Gson().fromJson(ctx.message(), UserGameCommand.class);
-        switch (command.getCommandType()){
-            case CONNECT -> connect(ctx, command);
-            case MAKE_MOVE -> makeMove(ctx, command);
-            case LEAVE -> leave(ctx, command);
-            case RESIGN -> resign(ctx, command);
+        try {
+            switch (command.getCommandType()) {
+                case CONNECT -> connect(ctx, command);
+                case MAKE_MOVE -> makeMove(ctx, command);
+                case LEAVE -> leave(ctx, command);
+                case RESIGN -> resign(ctx, command);
+            }
+        } catch(Exception e){
+            connections.send(ctx, ServerMessage.error("Error: " + e.getMessage()));
         }
     }
 
@@ -94,6 +98,9 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             if (color != thisGame.getTeamTurn()){
                 connections.send(ctx, ServerMessage.error("Error: it is not your turn"));
                 return;
+            }
+            if (command.getMove() == null) {
+                connections.send(ctx, ServerMessage.error("Error: no move given"));
             }
             thisGame.makeMove(command.getMove());
             ChessGame.TeamColor opponent = thisGame.getTeamTurn();
