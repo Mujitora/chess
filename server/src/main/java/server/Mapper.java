@@ -33,7 +33,12 @@ public class Mapper {
         } catch (Exception e){
             System.out.println("Could not send because the connection is closed");
         }
+    }
 
+    public void removeClosedConnections(WsContext ctx){
+        for (Set<WsContext> group : connections.values()){
+            group.remove(ctx);
+        }
     }
 
     public void notify(int gameID, WsContext exclude, ServerMessage msg){

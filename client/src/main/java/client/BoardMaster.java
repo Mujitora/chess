@@ -6,6 +6,8 @@ import chess.ChessPiece;
 import chess.ChessPosition;
 import ui.EscapeSequences;
 
+import java.util.Set;
+
 public class BoardMaster {
 
     public static void main(String[] args) {
@@ -14,7 +16,13 @@ public class BoardMaster {
         System.out.println(new BoardMaster().createBoard(board, false));
     }
 
-    public String createBoard(ChessBoard board, boolean white){
+
+public String createBoard(ChessBoard board, boolean white){
+        return createBoard(board, white, Set.of());
+}
+
+
+    public String createBoard(ChessBoard board, boolean white, Set<ChessPosition> highlights){
         StringBuilder result = new StringBuilder();
         result.append(columnAndRows(white));
         for(int i = 0; i < 8; i++){
@@ -22,7 +30,7 @@ public class BoardMaster {
             result.append(" ").append(row).append(" ");
             for(int j = 0; j < 8; j++) {
                     int col = white ? 1+j : 8-j;
-                    result.append(squares(board, row, col));
+                    result.append(squares(board, row, col, highlights));
             }
             result.append(" ").append(row).append(" ").append("\n");
         }
@@ -30,15 +38,19 @@ public class BoardMaster {
         return result.toString();
     }
 
-    private String squares(ChessBoard board, int row, int col){
+    private String squares(ChessBoard board, int row, int col, Set<ChessPosition> highlights){
+        ChessPosition position = new ChessPosition(row, col);
         String color;
-        if ((row + col) % 2 ==1){
+        if(highlights.contains(position)){
+            color = EscapeSequences.SET_BG_COLOR_GREEN;
+        }
+        else if ((row + col) % 2 ==1){
             color = EscapeSequences.SET_BG_COLOR_WHITE;
         } else {
             color = EscapeSequences.SET_BG_COLOR_BLACK;
         }
 
-        ChessPiece piece = board.getPiece(new ChessPosition(row, col));
+        ChessPiece piece = board.getPiece(position);
         if(piece == null){
             return  color + "   " + EscapeSequences.RESET_BG_COLOR;
         }

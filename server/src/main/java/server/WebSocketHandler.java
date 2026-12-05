@@ -46,7 +46,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
     @Override
     public void handleClose(WsCloseContext ctx){
-        System.out.println("Websocket Closed");
+        connections.removeClosedConnections(ctx);
     }
 
     private void connect (WsMessageContext ctx, UserGameCommand command){

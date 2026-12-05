@@ -9,10 +9,7 @@ import model.GameData;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ServerMessage;
 
-import java.util.Locale;
-import java.util.Scanner;
-
-import static java.awt.SystemColor.text;
+import java.util.*;
 
 public class Repl implements ServerMessageObserver {
     private ServerFacade facade;
@@ -74,6 +71,8 @@ public class Repl implements ServerMessageObserver {
                 return resign();
             case "move":
                 return move(words);
+            case "highlight":
+                return highlight(words);
             default:
                 return("Please type one of the set commands or 'help' to view command options");
 
@@ -128,7 +127,8 @@ public class Repl implements ServerMessageObserver {
 
     private String helpInGame(){
         return """
-                move [START] [END] - make a move, like move e2 e4 (add queen, rook, bishop, or knight to promote)
+                move [START] [END] - make a move, Example: move e2 e4 (add queen, rook, bishop, or knight to promote)
+                highlight [SQUARE] - show the legal moves for a piece, Example: highlight e2
                 redraw - draw the board again
                 leave - leave the game
                 resign - forfeit the game
@@ -365,6 +365,29 @@ public class Repl implements ServerMessageObserver {
         communicator.send(new UserGameCommand(UserGameCommand.CommandType.MAKE_MOVE, authToken,
                 currentGameID, new ChessMove(start, end, promotion)));
         return "";
+    }
+
+    private String highlight(String[] words) {
+        if (currentGame == null) {
+            return "There is no board yet";
+        }
+        if (words.length != 2) {
+            return "Use: highlight then a square, example: highlight e2";
+        }
+        ChessPosition position = parsePosition(words[1].toLowerCase());
+        if (position == null) {
+            return "Either square is empty or not a valid position";
+        }
+        Collection<ChessMove> moves = currentGame.validMoves(position);
+        if (moves == null || moves.isEmpty()) {
+            return "There are no legal moves for that square";
+        }
+        Set<ChessPosition> squares = new HashSet<>();
+        squares.add(position);
+        for (ChessMove move : moves) {
+            squares.add(move.getEndPosition());
+        }
+        return new BoardMaster().createBoard(currentGame.getBoard(), whiteSide, squares);
     }
 
 
